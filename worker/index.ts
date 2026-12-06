@@ -13,7 +13,7 @@ import mediaRoutes, { MEDIA_UNAVAILABLE_MESSAGE, mediaStorageEnabled } from "./r
 import notificationRoutes from "./routes/notifications";
 import { seedDemoData } from "./seed";
 
-const app = new Hono<AppEnv>();
+export const app = new Hono<AppEnv>();
 
 /** Applied to API responses and static assets: CSP, frame protection and MIME sniffing. */
 app.use("*", async (c, next) => {
