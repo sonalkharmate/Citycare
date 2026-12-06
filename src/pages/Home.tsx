@@ -302,7 +302,7 @@ export default function Home() {
             <img
               src="/images/community.jpg"
               alt="Citizens and a municipal worker inspecting a repaired footpath"
-              loading="lazy"
+              decoding="async"
             />
           </div>
           <p className="mt-4 flex items-start gap-2 text-[11.5px] leading-relaxed text-ink-muted dark:text-[#8b9a8e]">

@@ -6,6 +6,18 @@ import { isAuthority, loadReport } from "./shared";
 
 const media = new Hono<AppEnv>();
 
+export const MEDIA_UNAVAILABLE_MESSAGE =
+  "File storage is not configured, so photos, videos and voice notes cannot be uploaded or retrieved. Reports, maps, comments and status updates continue to work.";
+
+export function mediaStorageEnabled(env: Env): boolean {
+  return Boolean(env.MEDIA);
+}
+
+function requireMedia(env: Env): R2Bucket {
+  if (!env.MEDIA) throw new HttpError(503, MEDIA_UNAVAILABLE_MESSAGE);
+  return env.MEDIA;
+}
+
 const LIMITS: Record<string, { max: number; kinds: string[] }> = {
   photo: { max: 8 * 1024 * 1024, kinds: ["image/jpeg", "image/png", "image/webp", "image/heic", "image/gif"] },
   video: { max: 60 * 1024 * 1024, kinds: ["video/mp4", "video/quicktime", "video/webm", "video/3gpp"] },
@@ -51,15 +63,28 @@ async function storeUpload(env: Env, prefix: string, file: File, kind: "photo" |
     throw new HttpError(413, `${kind} is too large. Maximum ${Math.round(rule.max / (1024 * 1024))} MB.`);
   }
   const key = `${prefix}/${crypto.randomUUID()}.${extFor(file.type)}`;
-  await env.MEDIA.put(key, file.stream(), {
-    httpMetadata: { contentType: file.type, cacheControl: "private, max-age=0" },
-    customMetadata: { originalName: file.name.slice(0, 120), kind },
-  });
+  const bucket = requireMedia(env);
+  try {
+    await bucket.put(key, file.stream(), {
+      httpMetadata: { contentType: file.type, cacheControl: "private, max-age=0" },
+      customMetadata: { originalName: file.name.slice(0, 120), kind },
+    });
+  } catch (err) {
+    if (err instanceof HttpError) throw err;
+    throw new HttpError(503, MEDIA_UNAVAILABLE_MESSAGE);
+  }
   return { key, size: file.size };
 }
 
 async function serveObject(env: Env, key: string, download = false) {
-  const obj = await env.MEDIA.get(key);
+  const bucket = requireMedia(env);
+  let obj: R2ObjectBody | null;
+  try {
+    obj = await bucket.get(key);
+  } catch (err) {
+    if (err instanceof HttpError) throw err;
+    throw new HttpError(503, MEDIA_UNAVAILABLE_MESSAGE);
+  }
   if (!obj) throw new HttpError(404, "Media not found.");
   const headers = new Headers();
   obj.writeHttpMetadata(headers);
@@ -86,6 +111,7 @@ media.post("/report/:id", async (c) => {
   const report = await loadReport(c.env, c.req.param("id"), user);
   if (blockedByCity(user, report.city_id)) throw new HttpError(403, "This report is outside your city.");
   if (!canUpload(user, report.reporter_id)) throw new HttpError(403, "You cannot attach media to this report.");
+  requireMedia(c.env);
 
   const form = await c.req.raw.formData();
   const file = form.get("file");
@@ -122,6 +148,7 @@ media.post("/evidence/:id", async (c) => {
   if (user.role === "admin" && report.city_id !== user.cityId) {
     throw new HttpError(403, "This report is outside your city.");
   }
+  requireMedia(c.env);
 
   const form = await c.req.raw.formData();
   const file = form.get("file");

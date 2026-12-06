@@ -9,7 +9,7 @@ import publicRoutes from "./routes/public";
 import authorityRoutes from "./routes/authority";
 import adminRoutes, { superAdmin } from "./routes/admin";
 import aiRoutes from "./routes/ai";
-import mediaRoutes from "./routes/media";
+import mediaRoutes, { MEDIA_UNAVAILABLE_MESSAGE, mediaStorageEnabled } from "./routes/media";
 import notificationRoutes from "./routes/notifications";
 import { seedDemoData } from "./seed";
 
@@ -33,11 +33,14 @@ app.get("/api/health", (c) => c.json({ ok: true, service: "citycare-api", time: 
 
 app.get("/api/config", async (c) => {
   const cities = await c.env.DB.prepare(`SELECT COUNT(*) AS n FROM cities`).first<{ n: number }>();
+  const mediaStorage = mediaStorageEnabled(c.env);
   return c.json({
     name: "CityCare",
     tagline: "Together for Better Cities.",
     configuredCities: Number(cities?.n ?? 0),
     uploadLimits: { photoMb: 8, videoMb: 60, voiceMb: 15 },
+    mediaStorage,
+    mediaNotice: mediaStorage ? null : MEDIA_UNAVAILABLE_MESSAGE,
   });
 });
 
@@ -88,7 +91,11 @@ app.notFound(async (c) => {
       indexUrl.search = "";
       res = await assets.fetch(new Request(indexUrl.toString(), c.req.raw));
     }
-    return res;
+    return new Response(res.body, {
+      status: res.status,
+      statusText: res.statusText,
+      headers: new Headers(res.headers),
+    });
   }
   return c.text("CityCare API is running. Start the Vite dev server for the web app.", 200);
 });

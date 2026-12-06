@@ -1,6 +1,10 @@
 export interface Env {
   DB: D1Database;
-  MEDIA: R2Bucket;
+  /**
+   * Optional R2 binding. Absent on deployments that have not configured object storage.
+   * Media routes stay mounted and keep their access checks; they return HTTP 503 instead of storing or serving bytes.
+   */
+  MEDIA?: R2Bucket;
   /** Required to call POST /api/bootstrap (demo dataset). */
   SEED_TOKEN?: string;
   /** "development" | "production". Anything other than production is treated as local. */

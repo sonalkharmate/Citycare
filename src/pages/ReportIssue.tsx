@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ApiError, api, post } from "../api";
+import { ApiError, MEDIA_UNAVAILABLE_FALLBACK, api, loadAppConfig, post } from "../api";
 import { useAuth } from "../auth";
 import { CATEGORIES, categoryLabel, severityLabel } from "../constants";
 import type { Priority, Report, Severity } from "../types";
@@ -38,6 +38,8 @@ export default function ReportIssue() {
   const [accuracy, setAccuracy] = useState<number | undefined>();
   const [source, setSource] = useState<"gps" | "map" | "manual">("map");
   const [files, setFiles] = useState<PendingFile[]>([]);
+  const [mediaStorage, setMediaStorage] = useState<boolean | null>(null);
+  const [mediaNotice, setMediaNotice] = useState<string | null>(null);
   const [hint, setHint] = useState<{ category: string; confidence: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -52,6 +54,30 @@ export default function ReportIssue() {
   const photoInput = useRef<HTMLInputElement | null>(null);
   const videoInput = useRef<HTMLInputElement | null>(null);
   const voiceInput = useRef<HTMLInputElement | null>(null);
+  const mediaStorageRef = useRef<boolean | null>(null);
+  mediaStorageRef.current = mediaStorage;
+  const uploadsOpen = mediaStorage === true;
+
+  useEffect(() => {
+    void loadAppConfig()
+      .then((config) => {
+        setMediaStorage(config.mediaStorage === true);
+        setMediaNotice(config.mediaStorage ? null : config.mediaNotice || MEDIA_UNAVAILABLE_FALLBACK);
+      })
+      .catch(() => {
+        setMediaStorage(false);
+        setMediaNotice(MEDIA_UNAVAILABLE_FALLBACK);
+      });
+  }, []);
+
+  useEffect(() => {
+    if (mediaStorage !== false) return;
+    setFiles((prev) => {
+      prev.forEach((item) => item.preview && URL.revokeObjectURL(item.preview));
+      return [];
+    });
+    if (recorderRef.current) stopRecording();
+  }, [mediaStorage]);
 
   useEffect(
     () => () => {
@@ -62,7 +88,7 @@ export default function ReportIssue() {
   );
 
   const addFiles = (list: FileList | null, kind: "photo" | "video" | "voice") => {
-    if (!list) return;
+    if (!list || mediaStorageRef.current !== true) return;
     const next: PendingFile[] = [];
     for (const file of Array.from(list)) {
       next.push({
@@ -124,6 +150,10 @@ export default function ReportIssue() {
   };
 
   const startRecording = async () => {
+    if (mediaStorageRef.current !== true) {
+      setError(mediaNotice ?? MEDIA_UNAVAILABLE_FALLBACK);
+      return;
+    }
     if (!navigator.mediaDevices?.getUserMedia) {
       setError("Recording is not supported in this browser. Upload a voice file instead.");
       return;
@@ -138,7 +168,7 @@ export default function ReportIssue() {
       recorder.onstop = () => {
         const blob = new Blob(chunksRef.current, { type: recorder.mimeType || "audio/webm" });
         stream.getTracks().forEach((track) => track.stop());
-        if (blob.size > 0) {
+        if (blob.size > 0 && mediaStorageRef.current === true) {
           const file = new File([blob], `voice-note-${Date.now()}.webm`, { type: blob.type || "audio/webm" });
           setFiles((prev) =>
             [
@@ -221,13 +251,15 @@ export default function ReportIssue() {
       });
 
       const uploadErrors: string[] = [];
-      for (const item of files) {
-        const fd = new FormData();
-        fd.append("file", item.file);
-        try {
-          await api(`/api/media/report/${data.report.id}`, { method: "POST", formData: fd });
-        } catch (err) {
-          uploadErrors.push(`${item.label}: ${err instanceof ApiError ? err.message : "upload failed"}`);
+      if (mediaStorageRef.current === true) {
+        for (const item of files) {
+          const fd = new FormData();
+          fd.append("file", item.file);
+          try {
+            await api(`/api/media/report/${data.report.id}`, { method: "POST", formData: fd });
+          } catch (err) {
+            uploadErrors.push(`${item.label}: ${err instanceof ApiError ? err.message : "upload failed"}`);
+          }
         }
       }
       setResult(data);
@@ -432,6 +464,13 @@ export default function ReportIssue() {
               Photos, video and voice notes help officers act faster. Maximum 6 files, up to 8 MB per photo, 60 MB per video
               and 15 MB per voice note.
             </p>
+            {mediaStorage === false && (
+              <div className="mt-4">
+                <AlertBox tone="warning">{mediaNotice}</AlertBox>
+              </div>
+            )}
+            {uploadsOpen && (
+            <>
             <div className="mt-4 grid gap-2 sm:grid-cols-3">
               <input
                 ref={photoInput}
@@ -506,6 +545,8 @@ export default function ReportIssue() {
               Uploads are validated by file type and size on the server. Media on private reports is only served to you and
               municipal authorities.
             </p>
+            </>
+            )}
           </div>
 
           <div className="border-t border-oat/80 pt-6 dark:border-night-600">
@@ -598,7 +639,9 @@ export default function ReportIssue() {
               {busy ? "Submitting report…" : "Submit report"}
             </button>
             <p className="mt-2 text-center text-xs text-ink-muted dark:text-[#8b9a8e]">
-              Media uploads run right after the report is saved.
+              {mediaStorage === false
+                ? "This report will be saved without photos, video or voice notes."
+                : "Media uploads run right after the report is saved."}
             </p>
           </div>
         </div>

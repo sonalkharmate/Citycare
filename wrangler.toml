@@ -2,6 +2,12 @@ name = "citycare"
 main = "worker/index.ts"
 compatibility_date = "2025-06-01"
 
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = true
+
 [vars]
 ENVIRONMENT = "development"
 
@@ -38,6 +44,10 @@ binding = "DB"
 database_name = "citycare"
 database_id = "00000000-0000-0000-0000-000000000001"
 
-[[env.production.r2_buckets]]
-binding = "MEDIA"
-bucket_name = "citycare-media"
+# Object storage is optional. This production environment does not bind R2, so
+# no bucket is created and no Cloudflare billing is required. Upload and retrieval
+# routes return HTTP 503 until the block below is uncommented and the bucket exists.
+# The binding name must stay MEDIA so the existing worker code picks it up unchanged.
+# [[env.production.r2_buckets]]
+# binding = "MEDIA"
+# bucket_name = "citycare-media"

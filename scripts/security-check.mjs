@@ -67,12 +67,22 @@ async function main() {
     check(login.status === 200, "Demo accounts work locally (expected)", `HTTP ${login.status}`);
   }
 
+  const config = await fetch(`${BASE}/api/config`);
+  const configBody = config.ok ? await config.json() : null;
+  check(config.status === 200 && typeof configBody?.mediaStorage === "boolean", "Config reports media storage availability", `HTTP ${config.status}`);
+
   const privateMedia = await fetch(`${BASE}/api/media/med_unknown`);
   check(
     [401, 404].includes(privateMedia.status),
     "Unknown/private media is not served anonymously",
     `HTTP ${privateMedia.status}`,
   );
+
+  const mediaUpload = await fetch(`${BASE}/api/media/report/rpt_unknown`, { method: "POST" });
+  check(mediaUpload.status === 401, "Media upload still requires authentication", `HTTP ${mediaUpload.status}`);
+
+  const evidenceUpload = await fetch(`${BASE}/api/media/evidence/rpt_unknown`, { method: "POST" });
+  check(evidenceUpload.status === 401, "Evidence upload still requires authentication", `HTTP ${evidenceUpload.status}`);
 
   const crossSite = await fetch(`${BASE}/api/auth/logout`, {
     method: "POST",

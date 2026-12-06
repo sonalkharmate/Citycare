@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ApiError, api, get, patch, post } from "../api";
+import { ApiError, MEDIA_UNAVAILABLE_FALLBACK, api, get, loadAppConfig, patch, post } from "../api";
 import { useAuth } from "../auth";
 import { categoryLabel, formatDate, relativeTime, severityLabel } from "../constants";
 import type { ReportDetail as Detail, Department, AiCapabilities } from "../types";
@@ -45,6 +45,8 @@ export default function ReportDetail({ publicView = false }: { publicView?: bool
   const [officers, setOfficers] = useState<{ id: string; fullName: string; departmentId: string | null }[]>([]);
   const [feedback, setFeedback] = useState({ rating: 5, comment: "" });
   const [evidenceNote, setEvidenceNote] = useState("");
+  const [mediaStorage, setMediaStorage] = useState<boolean | null>(null);
+  const [mediaNotice, setMediaNotice] = useState<string | null>(null);
   const [capabilities, setCapabilities] = useState<AiCapabilities | null>(null);
 
   const isAuthority = Boolean(user && ["officer", "admin", "super_admin"].includes(user.role));
@@ -69,6 +71,18 @@ export default function ReportDetail({ publicView = false }: { publicView?: bool
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
+
+  useEffect(() => {
+    void loadAppConfig()
+      .then((config) => {
+        setMediaStorage(config.mediaStorage === true);
+        setMediaNotice(config.mediaStorage ? null : config.mediaNotice || MEDIA_UNAVAILABLE_FALLBACK);
+      })
+      .catch(() => {
+        setMediaStorage(false);
+        setMediaNotice(MEDIA_UNAVAILABLE_FALLBACK);
+      });
+  }, []);
 
   useEffect(() => {
     if (isAuthority) {
@@ -241,6 +255,10 @@ export default function ReportDetail({ publicView = false }: { publicView?: bool
   };
 
   const uploadEvidence = async (file: File) => {
+    if (mediaStorage !== true) {
+      setError(mediaNotice ?? MEDIA_UNAVAILABLE_FALLBACK);
+      return;
+    }
     setBusy(true);
     try {
       const fd = new FormData();
@@ -361,24 +379,29 @@ export default function ReportDetail({ publicView = false }: { publicView?: bool
           {(media.length > 0 || evidence.length > 0) && (
             <div className="cc-card p-5">
               <h2 className="cc-serif text-[22px]">Evidence</h2>
+              {mediaStorage === false && (
+                <div className="mt-3">
+                  <AlertBox tone="warning">{mediaNotice}</AlertBox>
+                </div>
+              )}
               {media.length > 0 && (
                 <>
                   <p className="mt-1 text-xs font-semibold uppercase tracking-wide text-ink-muted">Reported by citizen</p>
                   <div className="mt-2 grid gap-3 sm:grid-cols-2">
                     {media.map((item) => (
                       <div key={item.id} className="overflow-hidden rounded-xl border border-oat dark:border-night-600">
-                        {item.kind === "photo" ? (
+                        {mediaStorage === true && item.kind === "photo" ? (
                           <a href={item.url} target="_blank" rel="noreferrer">
                             <img src={item.url} alt={item.caption ?? "Reported issue"} className="h-48 w-full object-cover" loading="lazy" />
                           </a>
-                        ) : item.kind === "video" ? (
+                        ) : mediaStorage === true && item.kind === "video" ? (
                           <video src={item.url} controls className="h-48 w-full bg-black object-contain" preload="metadata" />
-                        ) : (
+                        ) : mediaStorage === true ? (
                           <div className="flex h-24 items-center gap-2 px-3">
                             <Mic size={18} className="text-forest-600 dark:text-sage" />
                             <audio src={item.url} controls className="w-full" preload="none" />
                           </div>
-                        )}
+                        ) : null}
                         <p className="px-3 py-2 text-xs capitalize text-ink-muted">{item.kind} · {formatDate(item.createdAt)}</p>
                       </div>
                     ))}
@@ -392,13 +415,13 @@ export default function ReportDetail({ publicView = false }: { publicView?: bool
                   <div className="mt-2 grid gap-3 sm:grid-cols-2">
                     {evidence.map((item) => (
                       <div key={item.id} className="overflow-hidden rounded-xl border border-forest-200 dark:border-[#2b4530]">
-                        {item.kind === "photo" ? (
+                        {mediaStorage === true && item.kind === "photo" ? (
                           <a href={item.url} target="_blank" rel="noreferrer">
                             <img src={item.url} alt={item.note ?? "Resolution evidence"} className="h-48 w-full object-cover" loading="lazy" />
                           </a>
-                        ) : (
+                        ) : mediaStorage === true ? (
                           <video src={item.url} controls className="h-48 w-full bg-black object-contain" preload="metadata" />
-                        )}
+                        ) : null}
                         <div className="px-3 py-2">
                           <p className="text-xs text-ink-muted">{item.uploadedBy} · {formatDate(item.createdAt)}</p>
                           {item.note && <p className="mt-0.5 text-xs text-ink-soft dark:text-[#a8b6ac]">{item.note}</p>}
@@ -772,30 +795,39 @@ export default function ReportDetail({ publicView = false }: { publicView?: bool
 
               <div className="mt-5 border-t border-oat pt-4 dark:border-night-600">
                 <label className="cc-label">Upload resolution evidence</label>
-                <input
-                  type="text"
-                  className="cc-input mb-2"
-                  placeholder="Short note (optional)"
-                  value={evidenceNote}
-                  onChange={(e) => setEvidenceNote(e.target.value)}
-                />
-                <label className="cc-btn-secondary w-full cursor-pointer">
-                  <Camera size={16} /> Choose photo or video
-                  <input
-                    type="file"
-                    accept="image/*,video/*"
-                    className="hidden"
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      if (file) void uploadEvidence(file);
-                      e.target.value = "";
-                    }}
-                  />
-                </label>
-                {evidence.some((item) => item.kind === "video") && (
-                  <p className="mt-1 flex items-center gap-1 text-[11px] text-ink-muted">
-                    <Video size={12} /> Video evidence is playable above.
-                  </p>
+                {mediaStorage === false ? (
+                  <AlertBox tone="warning">{mediaNotice}</AlertBox>
+                ) : (
+                  <>
+                    <input
+                      type="text"
+                      className="cc-input mb-2"
+                      placeholder="Short note (optional)"
+                      value={evidenceNote}
+                      onChange={(e) => setEvidenceNote(e.target.value)}
+                      disabled={mediaStorage !== true}
+                    />
+                    <label className={`cc-btn-secondary w-full ${mediaStorage === true ? "cursor-pointer" : "pointer-events-none opacity-60"}`}>
+                      <Camera size={16} /> Choose photo or video
+                      {mediaStorage === true && (
+                        <input
+                          type="file"
+                          accept="image/*,video/*"
+                          className="hidden"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            if (file) void uploadEvidence(file);
+                            e.target.value = "";
+                          }}
+                        />
+                      )}
+                    </label>
+                    {evidence.some((item) => item.kind === "video") && (
+                      <p className="mt-1 flex items-center gap-1 text-[11px] text-ink-muted">
+                        <Video size={12} /> Video evidence is playable above.
+                      </p>
+                    )}
+                  </>
                 )}
               </div>
 
