@@ -1,0 +1,269 @@
+@import "tailwindcss";
+@import "leaflet/dist/leaflet.css";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  /* Calm Green family, kept as the foundation */
+  --color-forest-50: #eef5ee;
+  --color-forest-100: #d9e9d9;
+  --color-forest-200: #b3d3b4;
+  --color-forest-300: #85b988;
+  --color-forest-400: #559c5a;
+  --color-forest-500: #2e7d32;
+  --color-forest-600: #276b2a;
+  --color-forest-700: #1f5722;
+  --color-forest-800: #18431b;
+  --color-forest-900: #113013;
+
+  --color-sage: #a7c957;
+  --color-sage-soft: #e6efcd;
+
+  /* Paper + ink */
+  --color-cream: #f6f3ea;
+  --color-ivory: #fcfaf3;
+  --color-parchment: #efe9d9;
+  --color-oat: #e2d8c2;
+  --color-oat-dark: #cdbfa2;
+
+  --color-ink: #17211b;
+  --color-ink-soft: #47544b;
+  --color-ink-muted: #77837a;
+
+  /* Accents, used sparingly */
+  --color-bottle: #14342a;
+  --color-bottle-deep: #0e2620;
+  --color-brass: #ab8546;
+  --color-brass-soft: #d9c79c;
+  --color-clay: #a9502f;
+
+  --color-night-900: #0c1310;
+  --color-night-800: #111a15;
+  --color-night-700: #17231c;
+  --color-night-600: #22322a;
+
+  --font-sans: "Manrope", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Instrument Serif", ui-serif, Georgia, "Times New Roman", serif;
+
+  --shadow-card: 0 1px 1px rgba(23, 33, 27, 0.03), 0 12px 32px -24px rgba(20, 52, 42, 0.4);
+  --shadow-lift: 0 2px 3px rgba(23, 33, 27, 0.04), 0 28px 60px -36px rgba(20, 52, 42, 0.45);
+  --shadow-pop: 0 30px 80px -40px rgba(14, 38, 32, 0.55);
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    @apply bg-cream text-ink;
+    font-family: var(--font-sans);
+    font-size: 15px;
+    line-height: 1.6;
+  }
+  .dark body {
+    @apply bg-night-900 text-[#e9efe7];
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    font-weight: 400;
+    letter-spacing: -0.018em;
+    line-height: 1.02;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-forest-500);
+    outline-offset: 3px;
+  }
+  .dark :focus-visible {
+    outline-color: var(--color-sage);
+  }
+  ::selection {
+    background: var(--color-brass-soft);
+    color: var(--color-bottle-deep);
+  }
+  .dark ::selection {
+    background: #3b4a2a;
+    color: #f2f5ea;
+  }
+  img {
+    color: transparent;
+  }
+}
+
+@layer components {
+  /* Surfaces ---------------------------------------------------- */
+  .cc-card {
+    @apply rounded-[20px] border border-oat/80 bg-ivory shadow-card dark:border-night-600 dark:bg-night-800;
+  }
+  .cc-panel {
+    @apply rounded-[20px] border border-oat/80 bg-ivory dark:border-night-600 dark:bg-night-800;
+  }
+  .cc-plate {
+    @apply rounded-[20px] border border-brass/40 bg-bottle text-[#f1f0e6] dark:border-night-600;
+  }
+  .cc-card-hover {
+    @apply transition duration-300 hover:-translate-y-0.5 hover:border-oat-dark hover:shadow-lift dark:hover:border-night-600;
+  }
+
+  /* Type helpers ------------------------------------------------ */
+  .cc-kicker {
+    @apply text-[10.5px] font-semibold uppercase tracking-[0.22em] text-ink-muted dark:text-[#94a396];
+  }
+  .cc-kicker-green {
+    @apply text-[10.5px] font-semibold uppercase tracking-[0.22em] text-forest-700 dark:text-sage;
+  }
+  .cc-serif {
+    font-family: var(--font-display);
+    font-weight: 400;
+    letter-spacing: -0.02em;
+  }
+  .cc-num {
+    font-family: var(--font-display);
+    font-variant-numeric: tabular-nums lining-nums;
+    letter-spacing: -0.01em;
+  }
+  .cc-lede {
+    @apply text-[15px] leading-relaxed text-ink-soft dark:text-[#a9b6ac];
+  }
+  .cc-rule {
+    @apply border-t border-oat/80 dark:border-night-600;
+  }
+  .cc-link {
+    @apply text-forest-700 underline decoration-forest-300 decoration-1 underline-offset-4 transition hover:decoration-forest-600 dark:text-sage dark:decoration-[#4d6b3f];
+  }
+
+  /* Controls ---------------------------------------------------- */
+  .cc-input {
+    @apply w-full rounded-[12px] border border-oat bg-ivory px-3.5 py-2.5 text-sm text-ink outline-none transition
+      placeholder:text-ink-muted/70 hover:border-oat-dark focus:border-forest-500 focus:ring-2 focus:ring-forest-500/12
+      dark:border-night-600 dark:bg-night-700 dark:text-[#e9efe7] dark:placeholder:text-[#8b9a8e];
+  }
+  .cc-label {
+    @apply mb-1.5 block text-[10.5px] font-semibold uppercase tracking-[0.16em] text-ink-muted dark:text-[#9aa89c];
+  }
+  .cc-btn {
+    @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-full px-4 py-2.5 text-[13px] font-semibold
+      tracking-[0.01em] transition duration-200 disabled:cursor-not-allowed disabled:opacity-60;
+  }
+  .cc-btn-primary {
+    @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-full px-5 py-2.5 text-[13px] font-semibold
+      tracking-[0.01em] transition duration-200 disabled:cursor-not-allowed disabled:opacity-60
+      bg-bottle text-[#f4f2e6] hover:bg-bottle-deep hover:shadow-lift active:translate-y-px;
+  }
+  .cc-btn-secondary {
+    @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-full px-5 py-2.5 text-[13px] font-semibold
+      tracking-[0.01em] transition duration-200 disabled:cursor-not-allowed disabled:opacity-60
+      border border-oat-dark/80 bg-transparent text-ink hover:border-ink/40 hover:bg-ivory
+      dark:border-night-600 dark:text-[#e9efe7] dark:hover:bg-night-700;
+  }
+  .cc-btn-ghost {
+    @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-full px-4 py-2.5 text-[13px] font-semibold
+      transition duration-200 disabled:cursor-not-allowed disabled:opacity-60 text-forest-700 hover:bg-forest-50
+      dark:text-sage dark:hover:bg-night-700;
+  }
+  .cc-icon-btn {
+    @apply inline-flex cursor-pointer items-center gap-2 rounded-full border border-transparent px-2.5 py-2 text-[12px] font-semibold
+      text-ink-soft transition duration-200 hover:border-oat hover:bg-ivory hover:text-ink
+      dark:text-[#cfd8cd] dark:hover:border-night-600 dark:hover:bg-night-700 dark:hover:text-[#f2f5ea];
+  }
+  .cc-chip {
+    @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10.5px] font-semibold uppercase tracking-[0.1em];
+  }
+  .cc-chip-quiet {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-oat/90 px-2.5 py-1 text-[10.5px] font-semibold
+      uppercase tracking-[0.1em] text-ink-muted dark:border-night-600 dark:text-[#9aa89c];
+  }
+  .cc-tag {
+    @apply inline-flex items-center gap-1 rounded-full bg-forest-50 px-2 py-0.5 text-[11px] font-semibold text-forest-700
+      dark:bg-night-700 dark:text-[#b7dcb6];
+  }
+
+  /* Data -------------------------------------------------------- */
+  .cc-table {
+    @apply w-full border-collapse text-left text-sm;
+  }
+  .cc-table th {
+    @apply border-b border-oat px-3 py-2.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-ink-muted
+      dark:border-night-600 dark:text-[#94a396];
+  }
+  .cc-table td {
+    @apply border-b border-oat/50 px-3 py-3.5 align-top dark:border-night-600/60;
+  }
+  .cc-table tbody tr {
+    @apply transition-colors hover:bg-parchment/40 dark:hover:bg-night-700/60;
+  }
+  .cc-table tbody tr:last-child td {
+    @apply border-b-0;
+  }
+
+  .cc-underline-link {
+    @apply relative inline-flex items-center gap-1 text-[13px] font-semibold text-ink transition hover:text-forest-700
+      dark:text-[#e9efe7] dark:hover:text-sage;
+  }
+  .cc-underline-link::after {
+    content: "";
+    @apply absolute -bottom-0.5 left-0 h-px w-full origin-left scale-x-0 bg-current transition-transform duration-300;
+  }
+  .cc-underline-link:hover::after {
+    @apply scale-x-100;
+  }
+}
+
+/* Photography framing */
+.cc-photo {
+  @apply relative overflow-hidden rounded-[24px] bg-parchment dark:bg-night-700;
+}
+.cc-photo img {
+  @apply h-full w-full object-cover transition duration-[900ms] ease-out;
+}
+.cc-photo:hover img {
+  transform: scale(1.03);
+}
+
+.leaflet-container {
+  font-family: var(--font-sans);
+  background: #e7ede3;
+  z-index: 0;
+}
+.dark .leaflet-container {
+  background: #16201a;
+}
+.dark .leaflet-tile-pane {
+  filter: brightness(0.7) contrast(1.05) saturate(0.7);
+}
+.leaflet-popup-content-wrapper {
+  border-radius: 14px;
+  font-family: var(--font-sans);
+}
+.leaflet-control-attribution {
+  font-size: 9px !important;
+}
+
+/* Reveal animation, subtle and respectful of reduced motion */
+@keyframes cc-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.cc-rise {
+  animation: cc-rise 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cc-rise {
+    animation: none;
+  }
+  .cc-photo img {
+    transition: none;
+  }
+}

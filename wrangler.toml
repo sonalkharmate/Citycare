@@ -1,0 +1,43 @@
+name = "citycare"
+main = "worker/index.ts"
+compatibility_date = "2025-06-01"
+
+[vars]
+ENVIRONMENT = "development"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "citycare"
+database_id = "00000000-0000-0000-0000-000000000001"
+
+[[r2_buckets]]
+binding = "MEDIA"
+bucket_name = "citycare-media"
+
+# Nightly retention cleanup: expired sessions, stale rate-limit windows and
+# audit entries older than AUDIT_RETENTION_DAYS (default 180).
+[triggers]
+crons = ["17 2 * * *"]
+
+# ---------------------------------------------------------------------------
+# Production (`wrangler deploy --env production`)
+# Replace the placeholder database_id with the id printed by
+# `wrangler d1 create citycare`, then create the R2 bucket named below.
+# Secrets (never in this file):
+#   wrangler secret put SEED_TOKEN --env production
+#   wrangler secret put MAINTENANCE_TOKEN --env production
+# ---------------------------------------------------------------------------
+[env.production]
+name = "citycare"
+
+[env.production.vars]
+ENVIRONMENT = "production"
+
+[[env.production.d1_databases]]
+binding = "DB"
+database_name = "citycare"
+database_id = "00000000-0000-0000-0000-000000000001"
+
+[[env.production.r2_buckets]]
+binding = "MEDIA"
+bucket_name = "citycare-media"
