@@ -22,15 +22,7 @@ function normalizeRequest(request: Request): Request {
   return new Request(url.toString(), init);
 }
 
-async function handleRequest(request: Request): Promise<Response> {
+export async function handleVercelRequest(request: Request): Promise<Response> {
   const env = await getServerlessEnv();
   return app.fetch(normalizeRequest(request), env);
 }
-
-export const GET = handleRequest;
-export const POST = handleRequest;
-export const PUT = handleRequest;
-export const PATCH = handleRequest;
-export const DELETE = handleRequest;
-export const OPTIONS = handleRequest;
-export const HEAD = handleRequest;
